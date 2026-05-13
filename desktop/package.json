@@ -1,0 +1,37 @@
+{
+  "name": "mod-ai-platform",
+  "version": "1.0.0",
+  "description": "AI Multi-Agent Game Mod Development Platform",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win",
+    "pack": "electron-packager . \"Mod AI Platform\" --platform=win32 --arch=x64 --overwrite"
+  },
+  "keywords": ["mod", "ai", "agent", "game", "ue4"],
+  "author": "Mod AI Team",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.9.1",
+    "electron-packager": "^17.1.2"
+  },
+  "build": {
+    "appId": "com.modai.platform",
+    "productName": "Mod AI Platform",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "src/**/*"
+    ],
+    "win": {
+      "target": "portable",
+      "icon": null
+    },
+    "portable": {
+      "artifactName": "ModAIPlatform.exe"
+    }
+  }
+}

@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>奶茶合成</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      overflow: hidden;
+    }
+    
+    .game-header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    
+    .game-title {
+      font-size: 32px;
+      font-weight: bold;
+      color: #8B4513;
+      margin-bottom: 8px;
+    }
+    
+    .game-subtitle {
+      font-size: 14px;
+      color: #A0522D;
+    }
+    
+    .game-container {
+      background: white;
+      border-radius: 24px;
+      padding: 24px;
+      box-shadow: 0 8px 32px rgba(139, 69, 19, 0.2);
+      max-width: 400px;
+      width: 100%;
+    }
+    
+    .game-board {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    
+    .cell {
+      aspect-ratio: 1;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      cursor: pointer;
+      transition: all 0.2s;
+      user-select: none;
+      background: #FFF5EE;
+      border: 2px solid #FFDAB9;
+    }
+    
+    .cell:hover {
+      transform: scale(1.05);
+      box-shadow: 0 4px 12px rgba(139, 69, 19, 0.2);
+    }
+    
+    .cell:active {
+      transform: scale(0.95);
+    }
+    
+    .cell.empty {
+      background: #FAEBD7;
+      border-color: #F5DEB3;
+    }
+    
+    .cell.merging {
+      animation: mergeAnim 0.3s;
+    }
+    
+    @keyframes mergeAnim {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.3); }
+      100% { transform: scale(1); }
+    }
+    
+    .game-info {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding: 12px;
+      background: #FFF5EE;
+      border-radius: 12px;
+    }
+    
+    .info-item {
+      text-align: center;
+    }
+    
+    .info-label {
+      font-size: 12px;
+      color: #A0522D;
+      margin-bottom: 4px;
+    }
+    
+    .info-value {
+      font-size: 24px;
+      font-weight: bold;
+      color: #8B4513;
+    }
+    
+    .game-controls {
+      display: flex;
+      gap: 12px;
+    }
+    
+    .btn {
+      flex: 1;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, #FF8C00, #FF6347);
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(255, 140, 0, 0.4);
+    }
+    
+    .btn-secondary {
+      background: #FFF5EE;
+      color: #8B4513;
+      border: 2px solid #FFDAB9;
+    }
+    
+    .btn-secondary:hover {
+      background: #FFDAB9;
+    }
+    
+    .tea-collection {
+      margin-top: 20px;
+      padding: 16px;
+      background: #FFF5EE;
+      border-radius: 12px;
+    }
+    
+    .collection-title {
+      font-size: 16px;
+      font-weight: bold;
+      color: #8B4513;
+      margin-bottom: 12px;
+    }
+    
+    .collection-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    
+    .collection-item {
+      text-align: center;
+      padding: 8px;
+      background: white;
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    
+    .collection-item .emoji {
+      font-size: 24px;
+      margin-bottom: 4px;
+    }
+    
+    .collection-item.locked {
+      opacity: 0.5;
+    }
+    
+    .game-over {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      display: none;
+    }
+    
+    .game-over.show {
+      display: flex;
+    }
+    
+    .game-over-content {
+      background: white;
+      border-radius: 24px;
+      padding: 32px;
+      text-align: center;
+    }
+    
+    .game-over-content h2 {
+      font-size: 28px;
+      color: #8B4513;
+      margin-bottom: 16px;
+    }
+    
+    .game-over-content p {
+      font-size: 18px;
+      color: #A0522D;
+      margin-bottom: 24px;
+    }
+    
+    .new-tea {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 64px;
+      opacity: 0;
+      pointer-events: none;
+    }
+    
+    .new-tea.show {
+      animation: newTeaAnim 1.5s forwards;
+    }
+    
+    @keyframes newTeaAnim {
+      0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+      30% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+      70% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Game Header -->
+  <div class="game-header">
+    <div class="game-title">🧋 奶茶合成</div>
+    <div class="game-subtitle">合成各种美味奶茶</div>
+  </div>
+  
+  <!-- Game Container -->
+  <div class="game-container">
+    <div class="game-board" id="board"></div>
+    
+    <!-- Game Info -->
+    <div class="game-info">
+      <div class="info-item">
+        <div class="info-label">分数</div>
+        <div class="info-value" id="score">0</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">等级</div>
+        <div class="info-value" id="level">1</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">最高</div>
+        <div class="info-value" id="maxTea">🧋</div>
+      </div>
+    </div>
+    
+    <!-- Game Controls -->
+    <div class="game-controls">
+      <button class="btn btn-primary" onclick="startGame()">新游戏</button>
+      <button class="btn btn-secondary" onclick="undoMove()">撤销</button>
+    </div>
+    
+    <!-- Tea Collection -->
+    <div class="tea-collection">
+      <div class="collection-title">🍵 奶茶图鉴</div>
+      <div class="collection-grid" id="collection"></div>
+    </div>
+    
+    <!-- Game Over -->
+    <div class="game-over" id="gameOver">
+      <div class="game-over-content">
+        <h2>游戏结束</h2>
+        <p>最终分数: <span id="finalScore">0</span></p>
+        <p>解锁奶茶: <span id="unlockedTea">0</span>/12</p>
+        <button class="btn btn-primary" onclick="startGame()">再来一局</button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- New Tea Animation -->
+  <div class="new-tea" id="newTea"></div>
+  
+  <script>
+    // Tea types (levels)
+    const TEA_TYPES = [
+      { level: 0, emoji: '🥛', name: '牛奶', points: 10 },
+      { level: 1, emoji: '🍵', name: '绿茶', points: 20 },
+      { level: 2, emoji: '☕', name: '红茶', points: 40 },
+      { level: 3, emoji: '🧋', name: '珍珠奶茶', points: 80 },
+      { level: 4, emoji: '🍵', name: '抹茶拿铁', points: 160 },
+      { level: 5, emoji: '🍫', name: '巧克力奶茶', points: 320 },
+      { level: 6, emoji: '🍓', name: '草莓奶昔', points: 640 },
+      { level: 7, emoji: '🥭', name: '芒果冰沙', points: 1280 },
+      { level: 8, emoji: '🍋', name: '柠檬茶', points: 2560 },
+      { level: 9, emoji: '🫐', name: '蓝莓奶茶', points: 5120 },
+      { level: 10, emoji: '🍑', name: '蜜桃乌龙', points: 10240 },
+      { level: 11, emoji: '👑', name: '皇家奶茶', points: 20480 }
+    ];
+    
+    // Game constants
+    const SIZE = 4;
+    const WIN_LEVEL = 11;
+    
+    // Game state
+    let grid = [];
+    let score = 0;
+    let bestScore = localStorage.getItem('teaMergeBestScore') || 0;
+    let gameOver = false;
+    let unlockedTeas = new Set();
+    let history = [];
+    
+    // Initialize game
+    function initGrid() {
+      grid = Array(SIZE).fill(null).map(() => Array(SIZE).fill(0));
+      addRandomTea();
+      addRandomTea();
+    }
+    
+    // Add random tea
+    function addRandomTea() {
+      const emptyCells = [];
+      for (let row = 0; row < SIZE; row++) {
+        for (let col = 0; col < SIZE; col++) {
+          if (grid[row][col] === 0) {
+            emptyCells.push([row, col]);
+          }
+        }
+      }
+      
+      if (emptyCells.length === 0) return;
+      
+      const [row, col] = emptyCells[Math.floor(Math.random() * emptyCells.length)];
+      grid[row][col] = Math.random() < 0.9 ? 0 : 1; // 90% milk, 10% green tea
+    }
+    
+    // Render game
+    function render() {
+      const boardEl = document.getElementById('board');
+      boardEl.innerHTML = '';
+      
+      for (let row = 0; row < SIZE; row++) {
+        for (let col = 0; col < SIZE; col++) {
+          const cell = document.createElement('div');
+          const level = grid[row][col];
+          
+          cell.className = `cell ${level === 0 ? 'empty' : ''}`;
+          cell.textContent = level > 0 ? TEA_TYPES[level].emoji : '';
+          cell.dataset.row = row;
+          cell.dataset.col = col;
+          
+          cell.addEventListener('click', () => handleClick(row, col));
+          
+          boardEl.appendChild(cell);
+        }
+      }
+      
+      // Update info
+      document.getElementById('score').textContent = score;
+      document.getElementById('level').textContent = Math.floor(Math.log2(score + 1)) + 1;
+      
+      // Find max tea
+      let maxLevel = 0;
+      for (let row = 0; row < SIZE; row++) {
+        for (let col = 0; col < SIZE; col++) {
+          maxLevel = Math.max(maxLevel, grid[row][col]);
+        }
+      }
+      document.getElementById('maxTea').textContent = TEA_TYPES[maxLevel].emoji;
+      
+      // Update collection
+      renderCollection();
+    }
+    
+    // Handle click
+    function handleClick(row, col) {
+      if (gameOver || grid[row][col] === 0) return;
+      
+      // Save state for undo
+      saveState();
+      
+      // Try to merge with neighbors
+      const directions = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      let merged = false;
+      
+      for (const [dr, dc] of directions) {
+        const newRow = row + dr;
+        const newCol = col + dc;
+        
+        if (newRow >= 0 && newRow < SIZE && newCol >= 0 && newCol < SIZE) {
+          if (grid[newRow][newCol] === grid[row][col]) {
+            // Merge!
+            const newLevel = grid[row][col] + 1;
+            grid[newRow][newCol] = newLevel;
+            grid[row][col] = 0;
+            
+            // Add score
+            score += TEA_TYPES[newLevel].points;
+            
+            // Unlock tea
+            unlockedTeas.add(newLevel);
+            
+            // Show animation
+            showNewTea(TEA_TYPES[newLevel].emoji);
+            
+            // Check win
+            if (newLevel >= WIN_LEVEL) {
+              setTimeout(() => showGameOver(true), 500);
+            }
+            
+            merged = true;
+            break;
+          }
+        }
+      }
+      
+      if (merged) {
+        addRandomTea();
+        render();
+        
+        // Check game over
+        if (isGameOver()) {
+          setTimeout(() => showGameOver(false), 500);
+        }
+      }
+    }
+    
+    // Check if game is over
+    function isGameOver() {
+      // Check for empty cells
+      for (let row = 0; row < SIZE; row++) {
+        for (let col = 0; col < SIZE; col++) {
+          if (grid[row][col] === 0) return false;
+        }
+      }
+      
+      // Check for possible merges
+      for (let row = 0; row < SIZE; row++) {
+        for (let col = 0; col < SIZE; col++) {
+          const level = grid[row][col];
+          
+          // Check right
+          if (col < SIZE - 1 && grid[row][col + 1] === level) return false;
+          // Check down
+          if (row < SIZE - 1 && grid[row + 1][col] === level) return false;
+        }
+      }
+      
+      return true;
+    }
+    
+    // Save state for undo
+    function saveState() {
+      history.push({
+        grid: grid.map(row => [...row]),
+        score: score
+      });
+      
+      // Keep only last 10 states
+      if (history.length > 10) {
+        history.shift();
+      }
+    }
+    
+    // Undo move
+    function undoMove() {
+      if (history.length === 0) return;
+      
+      const state = history.pop();
+      grid = state.grid;
+      score = state.score;
+      gameOver = false;
+      
+      document.getElementById('gameOver').classList.remove('show');
+      render();
+    }
+    
+    // Show new tea animation
+    function showNewTea(emoji) {
+      const newTeaEl = document.getElementById('newTea');
+      newTeaEl.textContent = emoji;
+      newTeaEl.classList.add('show');
+      
+      setTimeout(() => {
+        newTeaEl.classList.remove('show');
+      }, 1500);
+    }
+    
+    // Show game over
+    function showGameOver(isWin) {
+      gameOver = true;
+      
+      // Save best score
+      if (score > bestScore) {
+        bestScore = score;
+        localStorage.setItem('teaMergeBestScore', bestScore);
+      }
+      
+      document.getElementById('finalScore').textContent = score;
+      document.getElementById('unlockedTea').textContent = unlockedTeas.size;
+      document.getElementById('gameOver').classList.add('show');
+    }
+    
+    // Render collection
+    function renderCollection() {
+      const collectionEl = document.getElementById('collection');
+      collectionEl.innerHTML = '';
+      
+      TEA_TYPES.forEach((tea, index) => {
+        const item = document.createElement('div');
+        item.className = `collection-item ${unlockedTeas.has(index) ? '' : 'locked'}`;
+        item.innerHTML = `
+          <div class="emoji">${unlockedTeas.has(index) ? tea.emoji : '❓'}</div>
+          <div>${unlockedTeas.has(index) ? tea.name : '???'}</div>
+        `;
+        collectionEl.appendChild(item);
+      });
+    }
+    
+    // Start game
+    function startGame() {
+      grid = [];
+      score = 0;
+      gameOver = false;
+      unlockedTeas = new Set();
+      history = [];
+      
+      document.getElementById('gameOver').classList.remove('show');
+      
+      initGrid();
+      render();
+    }
+    
+    // Keyboard support
+    document.addEventListener('keydown', (e) => {
+      if (gameOver) return;
+      
+      let moved = false;
+      
+      switch (e.key) {
+        case 'ArrowUp':
+          moved = moveUp();
+          break;
+        case 'ArrowDown':
+          moved = moveDown();
+          break;
+        case 'ArrowLeft':
+          moved = moveLeft();
+          break;
+        case 'ArrowRight':
+          moved = moveRight();
+          break;
+      }
+      
+      if (moved) {
+        saveState();
+        addRandomTea();
+        render();
+        
+        if (isGameOver()) {
+          setTimeout(() => showGameOver(false), 500);
+        }
+      }
+    });
+    
+    // Move functions
+    function moveUp() {
+      let moved = false;
+      for (let col = 0; col < SIZE; col++) {
+        for (let row = 1; row < SIZE; row++) {
+          if (grid[row][col] !== 0) {
+            let currentRow = row;
+            while (currentRow > 0 && grid[currentRow - 1][col] === 0) {
+              grid[currentRow - 1][col] = grid[currentRow][col];
+              grid[currentRow][col] = 0;
+              currentRow--;
+              moved = true;
+            }
+            if (currentRow > 0 && grid[currentRow - 1][col] === grid[currentRow][col]) {
+              grid[currentRow - 1][col]++;
+              grid[currentRow][col] = 0;
+              score += TEA_TYPES[grid[currentRow - 1][col]].points;
+              moved = true;
+            }
+          }
+        }
+      }
+      return moved;
+    }
+    
+    function moveDown() {
+      let moved = false;
+      for (let col = 0; col < SIZE; col++) {
+        for (let row = SIZE - 2; row >= 0; row--) {
+          if (grid[row][col] !== 0) {
+            let currentRow = row;
+            while (currentRow < SIZE - 1 && grid[currentRow + 1][col] === 0) {
+              grid[currentRow + 1][col] = grid[currentRow][col];
+              grid[currentRow][col] = 0;
+              currentRow++;
+              moved = true;
+            }
+            if (currentRow < SIZE - 1 && grid[currentRow + 1][col] === grid[currentRow][col]) {
+              grid[currentRow + 1][col]++;
+              grid[currentRow][col] = 0;
+              score += TEA_TYPES[grid[currentRow + 1][col]].points;
+              moved = true;
+            }
+          }
+        }
+      }
+      return moved;
+    }
+    
+    function moveLeft() {
+      let moved = false;
+      for (let row = 0; row < SIZE; row++) {
+        for (let col = 1; col < SIZE; col++) {
+          if (grid[row][col] !== 0) {
+            let currentCol = col;
+            while (currentCol > 0 && grid[row][currentCol - 1] === 0) {
+              grid[row][currentCol - 1] = grid[row][currentCol];
+              grid[row][currentCol] = 0;
+              currentCol--;
+              moved = true;
+            }
+            if (currentCol > 0 && grid[row][currentCol - 1] === grid[row][currentCol]) {
+              grid[row][currentCol - 1]++;
+              grid[row][currentCol] = 0;
+              score += TEA_TYPES[grid[row][currentCol - 1]].points;
+              moved = true;
+            }
+          }
+        }
+      }
+      return moved;
+    }
+    
+    function moveRight() {
+      let moved = false;
+      for (let row = 0; row < SIZE; row++) {
+        for (let col = SIZE - 2; col >= 0; col--) {
+          if (grid[row][col] !== 0) {
+            let currentCol = col;
+            while (currentCol < SIZE - 1 && grid[row][currentCol + 1] === 0) {
+              grid[row][currentCol + 1] = grid[row][currentCol];
+              grid[row][currentCol] = 0;
+              currentCol++;
+              moved = true;
+            }
+            if (currentCol < SIZE - 1 && grid[row][currentCol + 1] === grid[row][currentCol]) {
+              grid[row][currentCol + 1]++;
+              grid[row][currentCol] = 0;
+              score += TEA_TYPES[grid[row][currentCol + 1]].points;
+              moved = true;
+            }
+          }
+        }
+      }
+      return moved;
+    }
+    
+    // Initialize
+    startGame();
+  </script>
+</body>
+</html>

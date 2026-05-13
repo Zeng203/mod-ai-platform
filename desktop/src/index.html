@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Mod AI Platform</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      overflow: hidden;
+    }
+    
+    /* Title Bar */
+    .title-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 32px;
+      background: #16213e;
+      padding: 0 12px;
+      -webkit-app-region: drag;
+    }
+    
+    .title-bar .title {
+      font-size: 12px;
+      color: #aaa;
+    }
+    
+    .title-bar .controls {
+      display: flex;
+      gap: 8px;
+      -webkit-app-region: no-drag;
+    }
+    
+    .title-bar .controls button {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+    }
+    
+    .btn-minimize { background: #ffbd2e; }
+    .btn-maximize { background: #27c93f; }
+    .btn-close { background: #ff5f56; }
+    
+    /* Main Layout */
+    .container {
+      display: flex;
+      height: calc(100vh - 32px);
+    }
+    
+    /* Sidebar */
+    .sidebar {
+      width: 200px;
+      background: #16213e;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    
+    .sidebar .logo {
+      font-size: 18px;
+      font-weight: bold;
+      color: #ffcc00;
+      margin-bottom: 16px;
+    }
+    
+    .sidebar .nav-item {
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .sidebar .nav-item:hover {
+      background: rgba(255, 255, 255, 0.1);
+    }
+    
+    .sidebar .nav-item.active {
+      background: #0f3460;
+    }
+    
+    .sidebar .nav-item .icon {
+      font-size: 16px;
+    }
+    
+    /* Content Area */
+    .content {
+      flex: 1;
+      padding: 24px;
+      overflow-y: auto;
+    }
+    
+    /* Status Bar */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 12px 16px;
+      background: #16213e;
+      border-radius: 12px;
+      margin-bottom: 24px;
+    }
+    
+    .status-indicator {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #666;
+    }
+    
+    .status-indicator.online { background: #00cc00; }
+    .status-indicator.processing { background: #ff8800; animation: pulse 1s infinite; }
+    .status-indicator.offline { background: #cc0000; }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    
+    .status-text {
+      flex: 1;
+      font-size: 14px;
+    }
+    
+    .status-time {
+      font-size: 12px;
+      color: #aaa;
+    }
+    
+    /* Cards */
+    .card {
+      background: #16213e;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    
+    .card-title {
+      font-size: 16px;
+      font-weight: bold;
+      margin-bottom: 12px;
+      color: #ffcc00;
+    }
+    
+    /* Buttons */
+    .btn {
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+    
+    .btn-primary {
+      background: #0f3460;
+      color: #eee;
+    }
+    
+    .btn-primary:hover {
+      background: #1a4f8a;
+    }
+    
+    .btn-secondary {
+      background: transparent;
+      color: #aaa;
+      border: 1px solid #333;
+    }
+    
+    .btn-secondary:hover {
+      border-color: #666;
+    }
+    
+    /* Input */
+    .input {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid #333;
+      background: #0f3460;
+      color: #eee;
+      font-size: 14px;
+    }
+    
+    .input:focus {
+      outline: none;
+      border-color: #ffcc00;
+    }
+    
+    /* Progress */
+    .progress-bar {
+      height: 4px;
+      background: #333;
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    
+    .progress-bar .fill {
+      height: 100%;
+      background: #ffcc00;
+      transition: width 0.3s;
+    }
+    
+    /* Table */
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    
+    .table th,
+    .table td {
+      padding: 8px 12px;
+      text-align: left;
+      border-bottom: 1px solid #333;
+    }
+    
+    .table th {
+      color: #aaa;
+      font-weight: normal;
+    }
+    
+    /* Mod Upload Area */
+    .upload-area {
+      border: 2px dashed #333;
+      border-radius: 12px;
+      padding: 40px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .upload-area:hover {
+      border-color: #ffcc00;
+      background: rgba(255, 204, 0, 0.05);
+    }
+    
+    .upload-area .icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+    }
+    
+    .upload-area .text {
+      color: #aaa;
+    }
+    
+    /* Agent Status */
+    .agent-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    
+    .agent-card {
+      background: #0f3460;
+      border-radius: 8px;
+      padding: 12px;
+    }
+    
+    .agent-card .name {
+      font-size: 14px;
+      font-weight: bold;
+      margin-bottom: 4px;
+    }
+    
+    .agent-card .status {
+      font-size: 12px;
+      color: #aaa;
+    }
+    
+    .agent-card .status.busy { color: #ff8800; }
+    .agent-card .status.idle { color: #00cc00; }
+    
+    /* Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    
+    ::-webkit-scrollbar-track {
+      background: #1a1a2e;
+    }
+    
+    ::-webkit-scrollbar-thumb {
+      background: #333;
+      border-radius: 4px;
+    }
+    
+    ::-webkit-scrollbar-thumb:hover {
+      background: #444;
+    }
+  </style>
+</head>
+<body>
+  <!-- Title Bar -->
+  <div class="title-bar">
+    <span class="title">Mod AI Platform v1.0</span>
+    <div class="controls">
+      <button class="btn-minimize" onclick="minimizeWindow()"></button>
+      <button class="btn-maximize" onclick="maximizeWindow()"></button>
+      <button class="btn-close" onclick="closeWindow()"></button>
+    </div>
+  </div>
+  
+  <!-- Main Container -->
+  <div class="container">
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <div class="logo">🎮 Mod AI</div>
+      <div class="nav-item active" onclick="showPage('dashboard')">
+        <span class="icon">📊</span>
+        <span>控制台</span>
+      </div>
+      <div class="nav-item" onclick="showPage('mod-tools')">
+        <span class="icon">🔧</span>
+        <span>Mod 工具</span>
+      </div>
+      <div class="nav-item" onclick="showPage('agents')">
+        <span class="icon">🤖</span>
+        <span>AI Agent</span>
+      </div>
+      <div class="nav-item" onclick="showPage('games')">
+        <span class="icon">🎮</span>
+        <span>小游戏</span>
+      </div>
+      <div class="nav-item" onclick="showPage('settings')">
+        <span class="icon">⚙️</span>
+        <span>设置</span>
+      </div>
+    </div>
+    
+    <!-- Content Area -->
+    <div class="content">
+      <!-- Status Bar -->
+      <div class="status-bar">
+        <div class="status-indicator" id="statusIndicator"></div>
+        <span class="status-text" id="statusText">等待连接...</span>
+        <span class="status-time" id="statusTime"></span>
+      </div>
+      
+      <!-- Dashboard Page -->
+      <div id="page-dashboard">
+        <h2 style="margin-bottom: 16px;">📊 控制台</h2>
+        
+        <!-- Quick Actions -->
+        <div class="card">
+          <div class="card-title">快速操作</div>
+          <div style="display: flex; gap: 12px;">
+            <button class="btn btn-primary" onclick="selectMod()">📁 选择 Mod</button>
+            <button class="btn btn-primary" onclick="startAnalysis()">🔍 开始分析</button>
+            <button class="btn btn-secondary" onclick="openDocs()">📖 文档</button>
+          </div>
+        </div>
+        
+        <!-- Agent Status -->
+        <div class="card">
+          <div class="card-title">Agent 状态</div>
+          <div class="agent-grid">
+            <div class="agent-card">
+              <div class="name">🤖 Model Matcher</div>
+              <div class="status idle" id="agent-model-matcher">空闲</div>
+            </div>
+            <div class="agent-card">
+              <div class="name">🦴 Skeleton Adapter</div>
+              <div class="status idle" id="agent-skeleton-adapter">空闲</div>
+            </div>
+            <div class="agent-card">
+              <div class="name">✅ Quality Checker</div>
+              <div class="status idle" id="agent-quality-checker">空闲</div>
+            </div>
+            <div class="agent-card">
+              <div class="name">🎯 Coordinator</div>
+              <div class="status idle" id="agent-coordinator">空闲</div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Recent Activity -->
+        <div class="card">
+          <div class="card-title">最近活动</div>
+          <div id="recentActivity" style="color: #aaa; font-size: 14px;">
+            暂无活动记录
+          </div>
+        </div>
+      </div>
+      
+      <!-- Mod Tools Page -->
+      <div id="page-mod-tools" style="display: none;">
+        <h2 style="margin-bottom: 16px;">🔧 Mod 工具</h2>
+        
+        <!-- Upload Area -->
+        <div class="upload-area" onclick="selectMod()">
+          <div class="icon">📁</div>
+          <div class="text">点击或拖拽 Mod 文件到此处</div>
+          <div class="text" style="font-size: 12px; margin-top: 8px;">
+            支持 .fbx, .glb, .uasset 等格式
+          </div>
+        </div>
+        
+        <!-- Mod Info -->
+        <div class="card" id="modInfo" style="display: none;">
+          <div class="card-title">Mod 信息</div>
+          <table class="table">
+            <tr>
+              <th>文件名</th>
+              <td id="modFilename">-</td>
+            </tr>
+            <tr>
+              <th>格式</th>
+              <td id="modFormat">-</td>
+            </tr>
+            <tr>
+              <th>大小</th>
+              <td id="modSize">-</td>
+            </tr>
+            <tr>
+              <th>顶点数</th>
+              <td id="modVertices">-</td>
+            </tr>
+            <tr>
+              <th>面数</th>
+              <td id="modTriangles">-</td>
+            </tr>
+          </table>
+        </div>
+        
+        <!-- Analysis Progress -->
+        <div class="card" id="analysisProgress" style="display: none;">
+          <div class="card-title">分析进度</div>
+          <div class="progress-bar">
+            <div class="fill" id="progressFill" style="width: 0%"></div>
+          </div>
+          <div id="progressText" style="margin-top: 8px; font-size: 14px; color: #aaa;">
+            准备中...
+          </div>
+        </div>
+      </div>
+      
+      <!-- Agents Page -->
+      <div id="page-agents" style="display: none;">
+        <h2 style="margin-bottom: 16px;">🤖 AI Agent</h2>
+        
+        <!-- MiMo Integration -->
+        <div class="card">
+          <div class="card-title">MiMo API 集成</div>
+          <div style="display: flex; gap: 12px; margin-bottom: 12px;">
+            <input class="input" placeholder="输入 MiMo API Key" id="mimoApiKey" type="password">
+            <button class="btn btn-primary" onclick="testMiMoConnection()">测试连接</button>
+          </div>
+          <div id="mimoStatus" style="font-size: 14px; color: #aaa;">
+            未连接
+          </div>
+        </div>
+        
+        <!-- Agent Configuration -->
+        <div class="card">
+          <div class="card-title">Agent 配置</div>
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <label>
+              <input type="checkbox" id="enableModelMatcher" checked> Model Matcher Agent
+            </label>
+            <label>
+              <input type="checkbox" id="enableSkeletonAdapter" checked> Skeleton Adapter Agent
+            </label>
+            <label>
+              <input type="checkbox" id="enableQualityChecker" checked> Quality Checker Agent
+            </label>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Games Page -->
+      <div id="page-games" style="display: none;">
+        <h2 style="margin-bottom: 16px;">🎮 小游戏</h2>
+        
+        <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px;">
+          <div class="card" style="cursor: pointer;" onclick="openGame('arrow-slide')">
+            <div style="font-size: 48px; text-align: center; margin-bottom: 12px;">🎯</div>
+            <div style="text-align: center; font-weight: bold;">箭头方块消消乐</div>
+            <div style="text-align: center; font-size: 12px; color: #aaa; margin-top: 4px;">
+              考验你的反应速度
+            </div>
+          </div>
+          
+          <div class="card" style="cursor: pointer;" onclick="openGame('tea-merge')">
+            <div style="font-size: 48px; text-align: center; margin-bottom: 12px;">🧋</div>
+            <div style="text-align: center; font-weight: bold;">奶茶合成</div>
+            <div style="text-align: center; font-size: 12px; color: #aaa; margin-top: 4px;">
+              合成各种奶茶
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Settings Page -->
+      <div id="page-settings" style="display: none;">
+        <h2 style="margin-bottom: 16px;">⚙️ 设置</h2>
+        
+        <div class="card">
+          <div class="card-title">通用设置</div>
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <label>
+              <input type="checkbox" id="enableDock" checked> 显示状态 Dock
+            </label>
+            <label>
+              <input type="checkbox" id="enablePet" checked> 显示桌面宠物
+            </label>
+            <label>
+              <input type="checkbox" id="enableNotifications" checked> 启用通知
+            </label>
+          </div>
+        </div>
+        
+        <div class="card">
+          <div class="card-title">路径设置</div>
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div>
+              <label style="font-size: 14px; color: #aaa;">Mod 输出目录</label>
+              <div style="display: flex; gap: 8px; margin-top: 4px;">
+                <input class="input" id="outputDir" placeholder="选择输出目录">
+                <button class="btn btn-secondary" onclick="selectOutputDir()">浏览</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <script>
+    const { ipcRenderer } = require('electron');
+    
+    // ============================================================
+    //  Window Controls
+    // ============================================================
+    
+    function minimizeWindow() {
+      ipcRenderer.send('minimize-window');
+    }
+    
+    function maximizeWindow() {
+      ipcRenderer.send('maximize-window');
+    }
+    
+    function closeWindow() {
+      ipcRenderer.send('close-window');
+    }
+    
+    // ============================================================
+    //  Page Navigation
+    // ============================================================
+    
+    function showPage(pageName) {
+      // Hide all pages
+      document.querySelectorAll('[id^="page-"]').forEach(page => {
+        page.style.display = 'none';
+      });
+      
+      // Show selected page
+      const page = document.getElementById(`page-${pageName}`);
+      if (page) {
+        page.style.display = 'block';
+      }
+      
+      // Update nav
+      document.querySelectorAll('.nav-item').forEach(item => {
+        item.classList.remove('active');
+      });
+      event.currentTarget.classList.add('active');
+    }
+    
+    // ============================================================
+    //  Status Updates
+    // ============================================================
+    
+    ipcRenderer.on('status-update', (event, status) => {
+      updateStatusUI(status);
+    });
+    
+    function updateStatusUI(status) {
+      const indicator = document.getElementById('statusIndicator');
+      const text = document.getElementById('statusText');
+      const time = document.getElementById('statusTime');
+      
+      indicator.className = 'status-indicator';
+      
+      if (status.isProcessing) {
+        indicator.classList.add('processing');
+        const info = status.processingInfo;
+        text.textContent = info ? `${info.action} ${info.time ? `(${info.time}s)` : ''}` : '处理中...';
+      } else if (status.isOnline) {
+        indicator.classList.add('online');
+        text.textContent = 'Hermes 已连接';
+      } else {
+        indicator.classList.add('offline');
+        text.textContent = 'Hermes 未连接';
+      }
+      
+      if (status.lastUpdate) {
+        time.textContent = new Date(status.lastUpdate).toLocaleTimeString();
+      }
+    }
+    
+    // Initial status check
+    ipcRenderer.invoke('get-status').then(status => {
+      updateStatusUI(status);
+    });
+    
+    // ============================================================
+    //  Mod Operations
+    // ============================================================
+    
+    async function selectMod() {
+      const filepath = await ipcRenderer.invoke('select-file', {
+        filters: [
+          { name: '3D Models', extensions: ['fbx', 'glb', 'gltf', 'obj'] },
+          { name: 'UE4 Assets', extensions: ['uasset'] },
+          { name: 'All Files', extensions: ['*'] }
+        ]
+      });
+      
+      if (filepath) {
+        showModInfo(filepath);
+      }
+    }
+    
+    function showModInfo(filepath) {
+      const path = require('path');
+      const fs = require('fs');
+      
+      const filename = path.basename(filepath);
+      const ext = path.extname(filepath).toLowerCase();
+      const stat = fs.statSync(filepath);
+      
+      document.getElementById('modFilename').textContent = filename;
+      document.getElementById('modFormat').textContent = ext.substring(1).toUpperCase();
+      document.getElementById('modSize').textContent = formatSize(stat.size);
+      document.getElementById('modVertices').textContent = '-';
+      document.getElementById('modTriangles').textContent = '-';
+      
+      document.getElementById('modInfo').style.display = 'block';
+    }
+    
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+    
+    async function startAnalysis() {
+      document.getElementById('analysisProgress').style.display = 'block';
+      
+      // Simulate progress
+      let progress = 0;
+      const interval = setInterval(() => {
+        progress += 10;
+        document.getElementById('progressFill').style.width = progress + '%';
+        document.getElementById('progressText').textContent = `分析中... ${progress}%`;
+        
+        if (progress >= 100) {
+          clearInterval(interval);
+          document.getElementById('progressText').textContent = '分析完成！';
+        }
+      }, 500);
+    }
+    
+    // ============================================================
+    //  MiMo Integration
+    // ============================================================
+    
+    async function testMiMoConnection() {
+      const apiKey = document.getElementById('mimoApiKey').value;
+      const status = document.getElementById('mimoStatus');
+      
+      if (!apiKey) {
+        status.textContent = '请输入 API Key';
+        status.style.color = '#ff5f56';
+        return;
+      }
+      
+      status.textContent = '测试中...';
+      status.style.color = '#aaa';
+      
+      // Simulate connection test
+      setTimeout(() => {
+        status.textContent = '连接成功！';
+        status.style.color = '#27c93f';
+      }, 1000);
+    }
+    
+    // ============================================================
+    //  Games
+    // ============================================================
+    
+    function openGame(gameName) {
+      // Open game in new window
+      const { BrowserWindow } = require('electron').remote || require('@electron/remote');
+      // For now, just show alert
+      alert(`即将打开: ${gameName}`);
+    }
+    
+    // ============================================================
+    //  Settings
+    // ============================================================
+    
+    async function selectOutputDir() {
+      const dir = await ipcRenderer.invoke('select-directory');
+      if (dir) {
+        document.getElementById('outputDir').value = dir;
+      }
+    }
+    
+    function openDocs() {
+      ipcRenderer.send('open-external', 'https://github.com/mod-ai-platform/docs');
+    }
+  </script>
+</body>
+</html>

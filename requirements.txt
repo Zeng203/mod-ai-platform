@@ -1,0 +1,33 @@
+# Core
+python>=3.9
+numpy>=1.24.0
+scipy>=1.10.0
+trimesh>=3.20.0
+pygltflib>=1.16.0
+
+# UE4/Mod Tools
+unreal-pak>=0.1.0
+fbx-sdk>=2020.0
+
+# AI/Agent
+openai>=1.0.0
+httpx>=0.24.0
+pydantic>=2.0.0
+asyncio>=3.4.3
+
+# API Server
+fastapi>=0.100.0
+uvicorn>=0.22.0
+sqlalchemy>=2.0.0
+alembic>=1.11.0
+
+# Utils
+python-dotenv>=1.0.0
+loguru>=0.7.0
+rich>=13.0.0
+click>=8.1.0
+
+# Testing
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+pytest-cov>=4.1.0

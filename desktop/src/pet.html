@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Mod AI Pet</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: transparent; overflow: hidden; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+  <script>
+    const { ipcRenderer } = require('electron');
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Canvas size
+    const SIZE = 200;
+    canvas.width = SIZE;
+    canvas.height = SIZE;
+    
+    // Pet state
+    const pet = {
+      x: SIZE / 2,
+      y: SIZE / 2,
+      size: 60,
+      mood: 'happy',  // happy, thinking, working, sleeping
+      frame: 0,
+      blinkTimer: 0,
+      isBlinking: false,
+      bouncePhase: 0
+    };
+    
+    // Colors
+    const colors = {
+      body: '#ffcc00',
+      bodyDark: '#ff9900',
+      eye: '#333',
+      eyeWhite: '#fff',
+      cheek: '#ff6b6b',
+      mouth: '#333'
+    };
+    
+    // Draw functions
+    function drawBody() {
+      // Body shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.1)';
+      ctx.beginPath();
+      ctx.ellipse(pet.x, pet.y + pet.size/2 + 5, pet.size/2, pet.size/4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // Body
+      const bounce = Math.sin(pet.bouncePhase) * 3;
+      ctx.fillStyle = colors.body;
+      ctx.beginPath();
+      ctx.arc(pet.x, pet.y + bounce, pet.size/2, 0, Math.PI * 2);
+      ctx.fill();
+      
+      // Body highlight
+      ctx.fillStyle = colors.bodyDark;
+      ctx.beginPath();
+      ctx.arc(pet.x - pet.size/6, pet.y - pet.size/6 + bounce, pet.size/3, 0, Math.PI * 2);
+      ctx.globalAlpha = 0.3;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    
+    function drawFace() {
+      const bounce = Math.sin(pet.bouncePhase) * 3;
+      const y = pet.y + bounce;
+      
+      // Eyes
+      if (pet.isBlinking) {
+        // Closed eyes
+        ctx.strokeStyle = colors.eye;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pet.x - 15, y - 5);
+        ctx.lineTo(pet.x - 8, y - 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(pet.x + 8, y - 2);
+        ctx.lineTo(pet.x + 15, y - 5);
+        ctx.stroke();
+      } else {
+        // Open eyes
+        ctx.fillStyle = colors.eyeWhite;
+        ctx.beginPath();
+        ctx.ellipse(pet.x - 12, y - 5, 8, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.ellipse(pet.x + 12, y - 5, 8, 10, 0, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Pupils
+        ctx.fillStyle = colors.eye;
+        ctx.beginPath();
+        ctx.arc(pet.x - 12, y - 5, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pet.x + 12, y - 5, 4, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Eye shine
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(pet.x - 14, y - 7, 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(pet.x + 10, y - 7, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      
+      // Cheeks
+      ctx.fillStyle = colors.cheek;
+      ctx.globalAlpha = 0.4;
+      ctx.beginPath();
+      ctx.ellipse(pet.x - 22, y + 5, 8, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(pet.x + 22, y + 5, 8, 5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      
+      // Mouth
+      if (pet.mood === 'happy') {
+        ctx.strokeStyle = colors.mouth;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pet.x, y + 8, 8, 0.1 * Math.PI, 0.9 * Math.PI);
+        ctx.stroke();
+      } else if (pet.mood === 'thinking') {
+        ctx.fillStyle = colors.mouth;
+        ctx.beginPath();
+        ctx.arc(pet.x + 5, y + 10, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (pet.mood === 'working') {
+        ctx.strokeStyle = colors.mouth;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(pet.x - 6, y + 10);
+        ctx.lineTo(pet.x + 6, y + 10);
+        ctx.stroke();
+      }
+    }
+    
+    function drawAccessory() {
+      const bounce = Math.sin(pet.bouncePhase) * 3;
+      const y = pet.y + bounce;
+      
+      // Hard hat for working mood
+      if (pet.mood === 'working') {
+        ctx.fillStyle = '#ff8800';
+        ctx.beginPath();
+        ctx.moveTo(pet.x - 25, y - pet.size/2 + 5);
+        ctx.lineTo(pet.x + 25, y - pet.size/2 + 5);
+        ctx.lineTo(pet.x + 20, y - pet.size/2 - 10);
+        ctx.lineTo(pet.x - 20, y - pet.size/2 - 10);
+        ctx.closePath();
+        ctx.fill();
+        
+        ctx.fillStyle = '#cc6600';
+        ctx.fillRect(pet.x - 30, y - pet.size/2 + 5, 60, 5);
+      }
+      
+      // Zzz for sleeping
+      if (pet.mood === 'sleeping') {
+        ctx.fillStyle = '#aaa';
+        ctx.font = '16px Arial';
+        ctx.fillText('z', pet.x + 25, y - 20 + Math.sin(Date.now() / 500) * 5);
+        ctx.font = '20px Arial';
+        ctx.fillText('Z', pet.x + 35, y - 35 + Math.sin(Date.now() / 500 + 1) * 5);
+        ctx.font = '24px Arial';
+        ctx.fillText('Z', pet.x + 45, y - 50 + Math.sin(Date.now() / 500 + 2) * 5);
+      }
+    }
+    
+    // Animation loop
+    function animate() {
+      ctx.clearRect(0, 0, SIZE, SIZE);
+      
+      // Update animation
+      pet.frame++;
+      pet.bouncePhase += 0.05;
+      
+      // Blink timer
+      pet.blinkTimer++;
+      if (pet.blinkTimer > 100 + Math.random() * 100) {
+        pet.isBlinking = true;
+        if (pet.blinkTimer > 110 + Math.random() * 100) {
+          pet.isBlinking = false;
+          pet.blinkTimer = 0;
+        }
+      }
+      
+      // Draw
+      drawBody();
+      drawFace();
+      drawAccessory();
+      
+      requestAnimationFrame(animate);
+    }
+    
+    // Status update handler
+    ipcRenderer.on('status-update', (event, status) => {
+      if (status.isProcessing) {
+        pet.mood = 'working';
+      } else if (status.isOnline) {
+        pet.mood = 'happy';
+      } else {
+        pet.mood = 'sleeping';
+      }
+    });
+    
+    // Click handler
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      
+      const dist = Math.sqrt((x - pet.x) ** 2 + (y - pet.y) ** 2);
+      if (dist < pet.size / 2) {
+        pet.mood = 'happy';
+        setTimeout(() => {
+          ipcRenderer.invoke('get-status').then(status => {
+            pet.mood = status.isProcessing ? 'working' : status.isOnline ? 'happy' : 'sleeping';
+          });
+        }, 2000);
+      }
+    });
+    
+    // Drag support
+    let isDragging = false;
+    
+    canvas.addEventListener('mousedown', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      
+      const dist = Math.sqrt((x - pet.x) ** 2 + (y - pet.y) ** 2);
+      if (dist < pet.size / 2) {
+        isDragging = true;
+        ipcRenderer.send('set-pet-ignore-mouse', false);
+        ipcRenderer.send('start-drag', e.screenX, e.screenY);
+      }
+    });
+    
+    document.addEventListener('mousemove', (e) => {
+      if (!isDragging) {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        
+        const dist = Math.sqrt((x - pet.x) ** 2 + (y - pet.y) ** 2);
+        ipcRenderer.send('set-pet-ignore-mouse', dist >= pet.size / 2);
+      }
+      
+      if (!isDragging) return;
+      ipcRenderer.send('move-window', e.screenX, e.screenY);
+    });
+    
+    document.addEventListener('mouseup', () => {
+      if (isDragging) {
+        isDragging = false;
+        ipcRenderer.send('stop-drag');
+        ipcRenderer.send('set-pet-ignore-mouse', true);
+      }
+    });
+    
+    // Start animation
+    animate();
+    
+    // Get initial status
+    ipcRenderer.invoke('get-status').then(status => {
+      pet.mood = status.isProcessing ? 'working' : status.isOnline ? 'happy' : 'sleeping';
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Mod AI Dock</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: transparent; overflow: hidden; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; }
+    
+    .container {
+      display: flex;
+      align-items: center;
+      height: 100vh;
+      padding: 14px;
+    }
+    
+    .island {
+      display: flex;
+      align-items: center;
+      position: relative;
+      background: #111;
+      border-radius: 26px;
+      height: 52px;
+      min-width: 52px;
+      max-width: 52px;
+      transition: max-width 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      overflow: hidden;
+    }
+    
+    .island.show {
+      max-width: 440px;
+    }
+    
+    .circle {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px;
+    }
+    
+    .circle-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      transition: transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    
+    .circle:hover .circle-fill { transform: scale(0.95); }
+    .circle:active .circle-fill { transform: scale(0.9); transition: transform 0.1s ease-in; }
+    
+    .circle.online .circle-fill { background: #00cc00; }
+    .circle.offline .circle-fill { background: #cc0000; }
+    .circle.processing .circle-fill { background: #ff8800; animation: breathe 2s ease-in-out infinite; }
+    
+    @keyframes breathe {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(0.88); }
+    }
+    
+    .panel {
+      display: flex;
+      align-items: center;
+      padding: 0 22px 0 0;
+      gap: 10px;
+      white-space: nowrap;
+      min-width: 0;
+    }
+    
+    .panel-content {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    
+    .panel-text {
+      font-size: 14px;
+      color: #ffcc00;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+      flex-shrink: 0;
+      line-height: 1.4;
+    }
+    
+    .panel-time {
+      font-size: 12px;
+      color: #aaa;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+      margin-left: 2px;
+      line-height: 1.4;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="island" id="island">
+      <div class="circle" id="circle">
+        <div class="circle-fill" id="circleFill"></div>
+      </div>
+      <div class="panel" id="panel">
+        <div class="panel-content">
+          <span class="panel-text" id="text"></span>
+          <span class="panel-time" id="time"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { ipcRenderer } = require('electron');
+    
+    const island = document.getElementById('island');
+    const circle = document.getElementById('circle');
+    const panel = document.getElementById('panel');
+    const text = document.getElementById('text');
+    const time = document.getElementById('time');
+    
+    // Status text mapping
+    const statusTextMap = {
+      'terminal': '执行命令中...',
+      'web_search': '搜索中...',
+      'web_extract': '抓取网页中...',
+      'read_file': '读取文件中...',
+      'write_file': '写入文件中...',
+      'patch': '修改文件中...',
+      'search_files': '搜索文件中...',
+      'delegate_task': '分派任务中...',
+      'memory': '记忆中...',
+      'skill_manage': '管理技能中...',
+      'image_generate': '生成图片中...',
+      'model_analysis': '分析模型中...',
+      'skeleton_retarget': '骨骼重定向中...',
+      'quality_check': '质量检查中...',
+      'mod_export': '导出 Mod 中...'
+    };
+    
+    const statusEmojiMap = {
+      'terminal': '💻',
+      'web_search': '🔍',
+      'web_extract': '📄',
+      'read_file': '📖',
+      'write_file': '✍️',
+      'patch': '🔧',
+      'search_files': '🔎',
+      'delegate_task': '🔀',
+      'memory': '🧠',
+      'skill_manage': '📚',
+      'image_generate': '🎨',
+      'model_analysis': '🔬',
+      'skeleton_retarget': '🦴',
+      'quality_check': '✅',
+      'mod_export': '📦'
+    };
+    
+    // Thinking status mapping
+    const thinkingTextMap = {
+      'processing': '处理中...',
+      'deliberating': '深思中...',
+      'musing': '沉思中...',
+      'brainstorming': '头脑风暴中...',
+      'reasoning': '推理中...',
+      'thinking': '思考中...',
+      'analyzing': '分析中...'
+    };
+    
+    const thinkingEmojiMap = {
+      'processing': '⚡',
+      'deliberating': '💭',
+      'musing': '🤔',
+      'brainstorming': '💡',
+      'reasoning': '🧩',
+      'thinking': '💭',
+      'analyzing': '🔬'
+    };
+    
+    const kawaiiFaces = [
+      '(⊙_⊙)', '(°ロ°)', '⋌(°ロ°)⋌', '(◕‿◕)', '(｡◕‿◕｡)',
+      '٩(◕‿◕｡)۶', '(✿◠‿◠)', '(★ω★)', '(≧◡≦)', '(⌐■_■)'
+    ];
+    
+    let lastMessage = '';
+    
+    function getRandomFace() {
+      return kawaiiFaces[Math.floor(Math.random() * kawaiiFaces.length)];
+    }
+    
+    function getStatusInfo(message) {
+      // Check status text map
+      for (const [key, txt] of Object.entries(statusTextMap)) {
+        if (message.includes(key)) {
+          return { text: txt, emoji: statusEmojiMap[key] || '⚡' };
+        }
+      }
+      
+      // Check thinking map
+      const lower = message.toLowerCase();
+      for (const [key, txt] of Object.entries(thinkingTextMap)) {
+        if (lower.includes(key)) {
+          return { text: txt, emoji: thinkingEmojiMap[key] || '⚡' };
+        }
+      }
+      
+      return { text: '处理中...', emoji: '⚡' };
+    }
+    
+    function updateUI(status) {
+      circle.classList.remove('online', 'offline', 'processing');
+      
+      if (status.isProcessing && status.processingInfo) {
+        circle.classList.add('processing');
+        const message = status.processingInfo.action || '';
+        const t = status.processingInfo.time || '';
+        
+        const info = getStatusInfo(message);
+        const displayText = getRandomFace() + ' ' + info.emoji + ' ' + info.text;
+        
+        if (message !== lastMessage) {
+          lastMessage = message;
+          typeText(displayText);
+        }
+        time.textContent = t ? '(' + t + 's)' : '';
+        island.classList.add('show');
+      } else if (status.isOnline) {
+        circle.classList.add('online');
+        island.classList.remove('show');
+        lastMessage = '';
+      } else {
+        circle.classList.add('offline');
+        island.classList.remove('show');
+        lastMessage = '';
+      }
+    }
+    
+    function typeText(fullText) {
+      text.textContent = '';
+      let i = 0;
+      const interval = setInterval(() => {
+        if (i < fullText.length) {
+          text.textContent += fullText[i];
+          i++;
+        } else {
+          clearInterval(interval);
+        }
+      }, 50);
+    }
+    
+    ipcRenderer.on('status-update', (event, status) => updateUI(status));
+    ipcRenderer.invoke('get-status').then(status => updateUI(status));
+    
+    // Drag support
+    let isDragging = false;
+    
+    circle.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      ipcRenderer.send('start-drag', e.screenX, e.screenY);
+    });
+    
+    document.addEventListener('mousemove', (e) => {
+      if (!isDragging) {
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        const onVisible = el && (island.contains(el) || el === island);
+        ipcRenderer.send('set-ignore-mouse', !onVisible);
+      }
+      
+      if (!isDragging) return;
+      ipcRenderer.send('move-window', e.screenX, e.screenY);
+    });
+    
+    document.addEventListener('mouseup', () => {
+      isDragging = false;
+      ipcRenderer.send('stop-drag');
+      ipcRenderer.send('set-ignore-mouse', true);
+    });
+    
+    // Click interactions
+    circle.addEventListener('click', () => {
+      console.log('Circle clicked');
+    });
+    
+    circle.addEventListener('dblclick', () => {
+      ipcRenderer.send('open-external', 'https://github.com/mod-ai-platform');
+    });
+    
+    document.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      ipcRenderer.send('close-window');
+    });
+  </script>
+</body>
+</html>

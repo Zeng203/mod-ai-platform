@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>箭头方块消消乐</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+      color: #eee;
+      overflow: hidden;
+    }
+    
+    .game-header {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    
+    .game-title {
+      font-size: 28px;
+      font-weight: bold;
+      color: #ffcc00;
+      margin-bottom: 8px;
+    }
+    
+    .game-subtitle {
+      font-size: 14px;
+      color: #aaa;
+    }
+    
+    .game-container {
+      position: relative;
+      background: #0f3460;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+    
+    .game-board {
+      display: grid;
+      grid-template-columns: repeat(6, 50px);
+      grid-template-rows: repeat(6, 50px);
+      gap: 4px;
+    }
+    
+    .cell {
+      width: 50px;
+      height: 50px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      cursor: pointer;
+      transition: all 0.2s;
+      user-select: none;
+    }
+    
+    .cell:hover {
+      transform: scale(1.1);
+    }
+    
+    .cell:active {
+      transform: scale(0.95);
+    }
+    
+    .cell.up { background: #4CAF50; }
+    .cell.down { background: #f44336; }
+    .cell.left { background: #2196F3; }
+    .cell.right { background: #FF9800; }
+    .cell.empty { background: #1a1a2e; }
+    .cell.hint { animation: hintPulse 0.5s infinite; }
+    
+    @keyframes hintPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.15); }
+    }
+    
+    .game-info {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 16px;
+      padding: 12px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+    }
+    
+    .info-item {
+      text-align: center;
+    }
+    
+    .info-label {
+      font-size: 12px;
+      color: #aaa;
+      margin-bottom: 4px;
+    }
+    
+    .info-value {
+      font-size: 20px;
+      font-weight: bold;
+      color: #ffcc00;
+    }
+    
+    .game-controls {
+      display: flex;
+      gap: 12px;
+      margin-top: 16px;
+    }
+    
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .btn-primary {
+      background: #ffcc00;
+      color: #1a1a2e;
+    }
+    
+    .btn-primary:hover {
+      background: #ffd633;
+    }
+    
+    .btn-secondary {
+      background: transparent;
+      color: #aaa;
+      border: 1px solid #333;
+    }
+    
+    .btn-secondary:hover {
+      border-color: #666;
+    }
+    
+    .game-over {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.8);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border-radius: 16px;
+      display: none;
+    }
+    
+    .game-over.show {
+      display: flex;
+    }
+    
+    .game-over h2 {
+      font-size: 32px;
+      color: #ffcc00;
+      margin-bottom: 16px;
+    }
+    
+    .game-over p {
+      font-size: 18px;
+      color: #aaa;
+      margin-bottom: 24px;
+    }
+    
+    .combo-text {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 48px;
+      font-weight: bold;
+      color: #ffcc00;
+      opacity: 0;
+      pointer-events: none;
+    }
+    
+    .combo-text.show {
+      animation: comboAnim 1s forwards;
+    }
+    
+    @keyframes comboAnim {
+      0% { opacity: 1; transform: translate(-50%, -50%) scale(0.5); }
+      50% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+      100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5); }
+    }
+  </style>
+</head>
+<body>
+  <!-- Game Header -->
+  <div class="game-header">
+    <div class="game-title">🎯 箭头方块消消乐</div>
+    <div class="game-subtitle">滑动箭头，三个相同即可消除</div>
+  </div>
+  
+  <!-- Game Container -->
+  <div class="game-container">
+    <div class="game-board" id="board"></div>
+    
+    <!-- Game Info -->
+    <div class="game-info">
+      <div class="info-item">
+        <div class="info-label">分数</div>
+        <div class="info-value" id="score">0</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">连击</div>
+        <div class="info-value" id="combo">0</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">时间</div>
+        <div class="info-value" id="time">60</div>
+      </div>
+    </div>
+    
+    <!-- Game Controls -->
+    <div class="game-controls">
+      <button class="btn btn-primary" onclick="startGame()">开始游戏</button>
+      <button class="btn btn-secondary" onclick="showHint()">提示</button>
+    </div>
+    
+    <!-- Game Over -->
+    <div class="game-over" id="gameOver">
+      <h2>游戏结束</h2>
+      <p>最终分数: <span id="finalScore">0</span></p>
+      <button class="btn btn-primary" onclick="startGame()">再来一局</button>
+    </div>
+  </div>
+  
+  <!-- Combo Text -->
+  <div class="combo-text" id="comboText"></div>
+  
+  <script>
+    // Game constants
+    const ROWS = 6;
+    const COLS = 6;
+    const DIRECTIONS = ['up', 'down', 'left', 'right'];
+    const DIRECTION_EMOJI = {
+      'up': '⬆️',
+      'down': '⬇️',
+      'left': '⬅️',
+      'right': '➡️'
+    };
+    
+    // Game state
+    let board = [];
+    let score = 0;
+    let combo = 0;
+    let timeLeft = 60;
+    let gameTimer = null;
+    let isPlaying = false;
+    let selectedCell = null;
+    
+    // Initialize game
+    function initBoard() {
+      board = [];
+      for (let row = 0; row < ROWS; row++) {
+        board[row] = [];
+        for (let col = 0; col < COLS; col++) {
+          board[row][col] = DIRECTIONS[Math.floor(Math.random() * 4)];
+        }
+      }
+      
+      // Remove initial matches
+      while (findMatches().length > 0) {
+        for (let row = 0; row < ROWS; row++) {
+          for (let col = 0; col < COLS; col++) {
+            board[row][col] = DIRECTIONS[Math.floor(Math.random() * 4)];
+          }
+        }
+      }
+    }
+    
+    // Render board
+    function renderBoard() {
+      const boardEl = document.getElementById('board');
+      boardEl.innerHTML = '';
+      
+      for (let row = 0; row < ROWS; row++) {
+        for (let col = 0; col < COLS; col++) {
+          const cell = document.createElement('div');
+          cell.className = `cell ${board[row][col]}`;
+          cell.textContent = DIRECTION_EMOJI[board[row][col]];
+          cell.dataset.row = row;
+          cell.dataset.col = col;
+          
+          cell.addEventListener('click', () => handleCellClick(row, col));
+          
+          boardEl.appendChild(cell);
+        }
+      }
+    }
+    
+    // Handle cell click
+    function handleCellClick(row, col) {
+      if (!isPlaying) return;
+      
+      if (selectedCell) {
+        const [selRow, selCol] = selectedCell;
+        
+        // Check if adjacent
+        const rowDiff = Math.abs(row - selRow);
+        const colDiff = Math.abs(col - selCol);
+        
+        if ((rowDiff === 1 && colDiff === 0) || (rowDiff === 0 && colDiff === 1)) {
+          // Swap cells
+          swapCells(selRow, selCol, row, col);
+          
+          // Check for matches
+          const matches = findMatches();
+          if (matches.length > 0) {
+            combo++;
+            score += matches.length * 10 * combo;
+            updateScore();
+            showCombo(combo);
+            removeMatches(matches);
+            
+            // Fill empty cells
+            setTimeout(() => {
+              fillEmptyCells();
+              renderBoard();
+            }, 300);
+          } else {
+            // Swap back
+            swapCells(selRow, selCol, row, col);
+            combo = 0;
+          }
+          
+          selectedCell = null;
+          clearHint();
+        } else {
+          selectedCell = [row, col];
+          showHintForCell(row, col);
+        }
+      } else {
+        selectedCell = [row, col];
+        showHintForCell(row, col);
+      }
+    }
+    
+    // Swap cells
+    function swapCells(row1, col1, row2, col2) {
+      const temp = board[row1][col1];
+      board[row1][col1] = board[row2][col2];
+      board[row2][col2] = temp;
+      renderBoard();
+    }
+    
+    // Find matches
+    function findMatches() {
+      const matches = [];
+      
+      // Check horizontal
+      for (let row = 0; row < ROWS; row++) {
+        for (let col = 0; col < COLS - 2; col++) {
+          if (board[row][col] === board[row][col + 1] && 
+              board[row][col] === board[row][col + 2]) {
+            matches.push([row, col], [row, col + 1], [row, col + 2]);
+          }
+        }
+      }
+      
+      // Check vertical
+      for (let row = 0; row < ROWS - 2; row++) {
+        for (let col = 0; col < COLS; col++) {
+          if (board[row][col] === board[row + 1][col] && 
+              board[row][col] === board[row + 2][col]) {
+            matches.push([row, col], [row + 1, col], [row + 2, col]);
+          }
+        }
+      }
+      
+      // Remove duplicates
+      return [...new Set(matches.map(m => m.join(',')))].map(m => m.split(',').map(Number));
+    }
+    
+    // Remove matches
+    function removeMatches(matches) {
+      for (const [row, col] of matches) {
+        board[row][col] = 'empty';
+      }
+    }
+    
+    // Fill empty cells
+    function fillEmptyCells() {
+      for (let col = 0; col < COLS; col++) {
+        let emptyCount = 0;
+        
+        // Count empty cells from bottom
+        for (let row = ROWS - 1; row >= 0; row--) {
+          if (board[row][col] === 'empty') {
+            emptyCount++;
+          } else if (emptyCount > 0) {
+            // Move cell down
+            board[row + emptyCount][col] = board[row][col];
+            board[row][col] = 'empty';
+          }
+        }
+        
+        // Fill top with random
+        for (let row = 0; row < emptyCount; row++) {
+          board[row][col] = DIRECTIONS[Math.floor(Math.random() * 4)];
+        }
+      }
+    }
+    
+    // Show hint for cell
+    function showHintForCell(row, col) {
+      clearHint();
+      
+      const cells = document.querySelectorAll('.cell');
+      const index = row * COLS + col;
+      cells[index].classList.add('hint');
+    }
+    
+    // Clear hint
+    function clearHint() {
+      document.querySelectorAll('.cell.hint').forEach(cell => {
+        cell.classList.remove('hint');
+      });
+    }
+    
+    // Show hint
+    function showHint() {
+      // Find a possible move
+      for (let row = 0; row < ROWS; row++) {
+        for (let col = 0; col < COLS - 1; col++) {
+          // Try swap right
+          swapCells(row, col, row, col + 1);
+          if (findMatches().length > 0) {
+            swapCells(row, col, row, col + 1);
+            showHintForCell(row, col);
+            return;
+          }
+          swapCells(row, col, row, col + 1);
+        }
+      }
+      
+      for (let row = 0; row < ROWS - 1; row++) {
+        for (let col = 0; col < COLS; col++) {
+          // Try swap down
+          swapCells(row, col, row + 1, col);
+          if (findMatches().length > 0) {
+            swapCells(row, col, row + 1, col);
+            showHintForCell(row, col);
+            return;
+          }
+          swapCells(row, col, row + 1, col);
+        }
+      }
+    }
+    
+    // Update score
+    function updateScore() {
+      document.getElementById('score').textContent = score;
+      document.getElementById('combo').textContent = combo;
+    }
+    
+    // Show combo
+    function showCombo(combo) {
+      if (combo < 2) return;
+      
+      const comboText = document.getElementById('comboText');
+      comboText.textContent = `${combo}x 连击！`;
+      comboText.classList.add('show');
+      
+      setTimeout(() => {
+        comboText.classList.remove('show');
+      }, 1000);
+    }
+    
+    // Start game
+    function startGame() {
+      score = 0;
+      combo = 0;
+      timeLeft = 60;
+      isPlaying = true;
+      
+      document.getElementById('gameOver').classList.remove('show');
+      updateScore();
+      document.getElementById('time').textContent = timeLeft;
+      
+      initBoard();
+      renderBoard();
+      
+      // Start timer
+      if (gameTimer) clearInterval(gameTimer);
+      gameTimer = setInterval(() => {
+        timeLeft--;
+        document.getElementById('time').textContent = timeLeft;
+        
+        if (timeLeft <= 0) {
+          endGame();
+        }
+      }, 1000);
+    }
+    
+    // End game
+    function endGame() {
+      isPlaying = false;
+      clearInterval(gameTimer);
+      
+      document.getElementById('finalScore').textContent = score;
+      document.getElementById('gameOver').classList.add('show');
+    }
+    
+    // Initialize
+    initBoard();
+    renderBoard();
+  </script>
+</body>
+</html>
